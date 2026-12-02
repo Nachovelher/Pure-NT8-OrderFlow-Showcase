@@ -11,8 +11,9 @@
 //
 // Cada fila guarda su tamano por tramos de antiguedad (cada aumento con su hora) para
 // el filtro de persistencia anti-spoofing: Sum(minAge) cuenta solo lo que lleva ese
-// tiempo en el libro. Sin dependencias de NinjaTrader: el indicador traduce
-// MarketDepthEventArgs a (isAsk, isAdd, isRemove, position, price, volume, time).
+// tiempo en el libro. Reutiliza instancias PureDepthRow (pool) para reducir GC en L2.
+// Sin dependencias de NinjaTrader: el indicador traduce MarketDepthEventArgs a
+// (isAsk, isAdd, isRemove, position, price, volume, time).
 // Un consumidor por instancia, desde el hilo de datos del instrumento.
 //
 // Instalacion: Documents\NinjaTrader 8\bin\Custom\AddOns\ y F5.
@@ -24,7 +25,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 {
 	public class PureDepthRow
 	{
-		// Tramos de antiguedad por fila; si se superan se funden los dos mas viejos.
+		// Tramos de antiguedad por fila; si se superan se funden los dos mas proximos.
 		private const int MaxChunks = 16;
 
 		public double	Price;
@@ -35,7 +36,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 		// anadir tamano a un nivel ya asentado NO madura al instante (antes contaba
 		// entero en cuanto el nivel llevaba MinLifetime, y el spoof se colaba ahi). Las
 		// bajadas consumen primero lo mas nuevo (LIFO): es lo que se retira en un spoof.
-		private readonly List<KeyValuePair<DateTime, double>> chunks = new List<KeyValuePair<DateTime, double>>();
+		private readonly List<KeyValuePair<DateTime, double>> chunks = new List<KeyValuePair<DateTime, double>>(4);
 
 		internal void Reset(double price, double volume, DateTime time)
 		{
@@ -45,6 +46,14 @@ namespace NinjaTrader.NinjaScript.AddOns
 			chunks.Clear();
 			if (volume > 0)
 				chunks.Add(new KeyValuePair<DateTime, double>(time, volume));
+		}
+
+		internal void ClearForPool()
+		{
+			Price	= 0;
+			Volume	= 0;
+			Since	= default;
+			chunks.Clear();
 		}
 
 		internal void Resize(double volume, DateTime time)
@@ -58,8 +67,6 @@ namespace NinjaTrader.NinjaScript.AddOns
 				{
 					// Se funden los dos tramos contiguos MAS PROXIMOS en el tiempo, con la hora
 					// del mas nuevo: el error de antiguedad queda acotado a ese hueco minimo.
-					// Fundir siempre los dos mas viejos rejuvenecia el tamano asentado en cada
-					// rafaga y un nivel con aumentos continuos no llegaba a madurar nunca.
 					int best = 0;
 					for (int i = 1; i < chunks.Count - 1; i++)
 						if (chunks[i + 1].Key - chunks[i].Key < chunks[best + 1].Key - chunks[best].Key)
@@ -97,9 +104,9 @@ namespace NinjaTrader.NinjaScript.AddOns
 				return Volume;
 
 			double sum = 0;
-			foreach (KeyValuePair<DateTime, double> chunk in chunks)
-				if ((now - chunk.Key).TotalMilliseconds >= minAgeMs)
-					sum += chunk.Value;
+			for (int i = 0; i < chunks.Count; i++)
+				if ((now - chunks[i].Key).TotalMilliseconds >= minAgeMs)
+					sum += chunks[i].Value;
 			return sum;
 		}
 	}
@@ -115,7 +122,7 @@ namespace NinjaTrader.NinjaScript.AddOns
 		public double	OldVolume;		// tamano que habia en ESTE precio antes del evento
 		public double	NewVolume;		// tamano tras el evento (0 en una baja)
 
-		// Baja de la ultima fila con el libro en su tamano maximo: lo normal es que esa
+		// Baja de la ultima fila con el libro en su tamano operativo: lo normal es que esa
 		// fila salga del rango de profundidad del feed, no que se haya cancelado.
 		public bool		IsEdgeDrop;
 	}
@@ -124,11 +131,29 @@ namespace NinjaTrader.NinjaScript.AddOns
 	{
 		// Techo de filas por lado: un feed que no mande bajas no debe crecer sin fin.
 		private const int MaxRows = 200;
+		private const int MaxPool = 256;
+		// Ventana de eventos para adaptar la profundidad esperada si un pico temporal elevo maxRows.
+		private const int DepthAdaptWindow = 128;
 
-		private readonly List<PureDepthRow> asks = new List<PureDepthRow>();
-		private readonly List<PureDepthRow> bids = new List<PureDepthRow>();
+		private readonly List<PureDepthRow> asks = new List<PureDepthRow>(32);
+		private readonly List<PureDepthRow> bids = new List<PureDepthRow>(32);
+		private readonly Stack<PureDepthRow> rowPool = new Stack<PureDepthRow>(64);
+
 		private int maxAskRows;
 		private int maxBidRows;
+		private int askBelowMaxCount;
+		private int bidBelowMaxCount;
+		private int askBelowWindowMax;
+		private int bidBelowWindowMax;
+
+		public long		DesyncCount		{ get; private set; }
+		public DateTime	LastUpdateTime	{ get; private set; }
+
+		public double BestBidPrice => bids.Count > 0 ? bids[0].Price : 0;
+		public double BestAskPrice => asks.Count > 0 ? asks[0].Price : 0;
+		public double Spread => bids.Count > 0 && asks.Count > 0 && asks[0].Price >= bids[0].Price
+			? asks[0].Price - bids[0].Price
+			: 0;
 
 		private List<PureDepthRow> Side(bool isAsk) => isAsk ? asks : bids;
 
@@ -142,6 +167,68 @@ namespace NinjaTrader.NinjaScript.AddOns
 			return position >= 0 && position < side.Count ? side[position] : null;
 		}
 
+		private PureDepthRow RentRow(double price, double volume, DateTime time)
+		{
+			PureDepthRow row = rowPool.Count > 0 ? rowPool.Pop() : new PureDepthRow();
+			row.Reset(price, volume, time);
+			return row;
+		}
+
+		private void ReturnRow(PureDepthRow row)
+		{
+			if (row != null && rowPool.Count < MaxPool)
+			{
+				row.ClearForPool();
+				rowPool.Push(row);
+			}
+		}
+
+		private void TrackSideDepth(bool isAsk, int currentCount)
+		{
+			if (isAsk)
+			{
+				if (currentCount >= maxAskRows)
+				{
+					maxAskRows			= currentCount;
+					askBelowMaxCount	= 0;
+					askBelowWindowMax	= 0;
+				}
+				else
+				{
+					if (currentCount > askBelowWindowMax)
+						askBelowWindowMax = currentCount;
+					if (++askBelowMaxCount >= DepthAdaptWindow)
+					{
+						if (askBelowWindowMax > 0)
+							maxAskRows = askBelowWindowMax;
+						askBelowMaxCount	= 0;
+						askBelowWindowMax	= 0;
+					}
+				}
+			}
+			else
+			{
+				if (currentCount >= maxBidRows)
+				{
+					maxBidRows			= currentCount;
+					bidBelowMaxCount	= 0;
+					bidBelowWindowMax	= 0;
+				}
+				else
+				{
+					if (currentCount > bidBelowWindowMax)
+						bidBelowWindowMax = currentCount;
+					if (++bidBelowMaxCount >= DepthAdaptWindow)
+					{
+						if (bidBelowWindowMax > 0)
+							maxBidRows = bidBelowWindowMax;
+						bidBelowMaxCount	= 0;
+						bidBelowWindowMax	= 0;
+					}
+				}
+			}
+		}
+
 		// Aplica un evento de profundidad. False si el evento no encaja con el libro
 		// conocido (Update / Remove de una fila que no existe): se ignora sin romper nada.
 		public bool Apply(bool isAsk, bool isAdd, bool isRemove, int position, double price, double volume,
@@ -151,7 +238,10 @@ namespace NinjaTrader.NinjaScript.AddOns
 			List<PureDepthRow> side = Side(isAsk);
 
 			if (position < 0)
+			{
+				DesyncCount++;
 				return false;
+			}
 
 			// Update justo al final del libro conocido: si el feed no mando la foto inicial
 			// como altas (o se perdio una), la fila no existe todavia. Se trata como alta
@@ -163,16 +253,22 @@ namespace NinjaTrader.NinjaScript.AddOns
 			{
 				// Posicion mas alla del final: el feed se salto filas; se anade al final.
 				if (position > side.Count)
+				{
+					DesyncCount++;
 					position = side.Count;
+				}
 
-				PureDepthRow added = new PureDepthRow();
-				added.Reset(price, volume, time);
+				PureDepthRow added = RentRow(price, volume, time);
 				side.Insert(position, added);
 				if (side.Count > MaxRows)
+				{
+					PureDepthRow dropped = side[side.Count - 1];
 					side.RemoveAt(side.Count - 1);
+					ReturnRow(dropped);
+				}
 
-				if (isAsk)	maxAskRows = Math.Max(maxAskRows, side.Count);
-				else		maxBidRows = Math.Max(maxBidRows, side.Count);
+				TrackSideDepth(isAsk, side.Count);
+				LastUpdateTime = time;
 
 				change.Kind			= 1;
 				change.Position		= position;
@@ -181,18 +277,24 @@ namespace NinjaTrader.NinjaScript.AddOns
 			}
 
 			if (position >= side.Count)
+			{
+				DesyncCount++;
 				return false;
+			}
 
 			PureDepthRow row = side[position];
 
 			if (isRemove)
 			{
+				int expectedDepth = isAsk ? maxAskRows : maxBidRows;
 				change.Kind			= -1;
 				change.Price		= row.Price;
 				change.OldPrice		= row.Price;
 				change.OldVolume	= row.Volume;
-				change.IsEdgeDrop	= position == side.Count - 1 && side.Count >= (isAsk ? maxAskRows : maxBidRows);
+				change.IsEdgeDrop	= position == side.Count - 1 && expectedDepth > 0 && side.Count >= expectedDepth;
 				side.RemoveAt(position);
+				ReturnRow(row);
+				LastUpdateTime = time;
 				return true;
 			}
 
@@ -208,6 +310,9 @@ namespace NinjaTrader.NinjaScript.AddOns
 				row.Resize(volume, time);
 			else
 				row.Reset(price, volume, time);
+
+			TrackSideDepth(isAsk, side.Count);
+			LastUpdateTime = time;
 			return true;
 		}
 
@@ -223,6 +328,22 @@ namespace NinjaTrader.NinjaScript.AddOns
 				sum += side[i].MatureVolume(now, minAgeMs);
 
 			return sum;
+		}
+
+		// Desequilibrio ponderado por proximidad al BBO (peso 1 / (nivel + 1)), rango [-1, +1].
+		public double WeightedImbalance(int levels, DateTime now, double minAgeMs = 0)
+		{
+			int bidN = Math.Min(levels, bids.Count);
+			int askN = Math.Min(levels, asks.Count);
+			double bidW = 0, askW = 0;
+
+			for (int i = 0; i < bidN; i++)
+				bidW += bids[i].MatureVolume(now, minAgeMs) / (i + 1.0);
+			for (int i = 0; i < askN; i++)
+				askW += asks[i].MatureVolume(now, minAgeMs) / (i + 1.0);
+
+			double total = bidW + askW;
+			return total > 0 ? (bidW - askW) / total : 0;
 		}
 
 		// Mayor tamano entre las mejores n filas de un lado.
@@ -241,10 +362,16 @@ namespace NinjaTrader.NinjaScript.AddOns
 
 		public void Clear()
 		{
+			for (int i = 0; i < asks.Count; i++) ReturnRow(asks[i]);
+			for (int i = 0; i < bids.Count; i++) ReturnRow(bids[i]);
 			asks.Clear();
 			bids.Clear();
-			maxAskRows = 0;
-			maxBidRows = 0;
+			maxAskRows			= 0;
+			maxBidRows			= 0;
+			askBelowMaxCount	= 0;
+			bidBelowMaxCount	= 0;
+			askBelowWindowMax	= 0;
+			bidBelowWindowMax	= 0;
 		}
 	}
 }

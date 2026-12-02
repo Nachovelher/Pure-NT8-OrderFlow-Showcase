@@ -1,25 +1,31 @@
-# ⚡ Pure NT8 Suite — Order Flow, Market Microstructure (L1/L2) & Auction Ecosystem
+# ⚡ Pure NT8 Suite — Order Flow, Market Microstructure (L1/L2), Custom BarsTypes & Control Center Ecosystem
 
 [![Platform](https://img.shields.io/badge/platform-NinjaTrader%208.1%2B-orange.svg)](https://ninjatrader.com/)
-[![Language](https://img.shields.io/badge/language-C%23%20%2F%20.NET-239120.svg)](#)
-[![Scale](https://img.shields.io/badge/codebase-~13.000%20LOC%20%7C%2054%20modules-informational.svg)](#%EF%B8%8F-arquitectura-del-ecosistema)
+[![Language](https://img.shields.io/badge/language-C%23%20%2F%20.NET%20%7C%20SharpDX%20%7C%20WPF-239120.svg)](#)
+[![Scale](https://img.shields.io/badge/codebase-~23.400%20LOC%20%7C%2069%20active%20modules-informational.svg)](#%EF%B8%8F-arquitectura-del-ecosistema-23400-loc-activos)
+[![BarsTypes](https://img.shields.io/badge/BarsTypes-4%20Real%20OHLC%20(910..913)-007ec6.svg)](#4-velas-personalizadas-con-ohlc-100--real-barstypes)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Side Project](https://img.shields.io/badge/project-personal%20side--project-8a2be2.svg)](#)
 
 > [!IMPORTANT]
 > **🔒 Nota sobre Propiedad Intelectual y Muestras de Código (*Code Samples*)**
 >
-> **Pure NT8 Suite** es un ***side-project* personal e independiente de ingeniería de microestructura de mercado y Order Flow** desarrollado íntegramente en C# para **NinjaTrader 8** (`8.1.7.2+`).
+> **Pure NT8 Suite** es un ***side-project* personal e independiente de ingeniería de sistemas en tiempo real, microestructura de mercado (L1/L2) y renderizado de baja latencia** desarrollado íntegramente en C# para **NinjaTrader 8** (`8.1.7.2+`).
 >
-> Por motivos de protección de propiedad intelectual, el repositorio completo con los **32 indicadores de gráfico, 11 columnas de SuperDOM y 10 motores compartidos (~13.000 líneas de código C#)** se mantiene en un repositorio privado (`Nachovelher/Pure-NT8-Suite`).
+> Por motivos de protección de propiedad intelectual, el repositorio completo con los **69 módulos C# activos (~23.400 LOC activos; ~25.900 LOC incluyendo columnas legacy archivadas): 38 indicadores de gráfico, 20 motores compartidos y AddOns WPF, 6 columnas de SuperDOM consolidadas, 4 tipos de velas personalizadas (`BarsTypes`) y 1 herramienta de dibujo** se mantiene en privado (`Nachovelher/Pure-NT8-Suite`).
 >
 > Este repositorio público actúa como **escaparate técnico y de arquitectura** e incluye:
-> - La documentación completa de arquitectura y el **[Catálogo Técnico de las 54 Herramientas (`docs/CATALOGO_INDICADORES.md`)](docs/CATALOGO_INDICADORES.md)**.
-> - **Muestras reales de motores de bajo nivel en C# dentro de [`samples/`](samples/)** (desacoplados de la lógica propietaria de los indicadores):
->   - [`samples/PureTopOfBook.cs`](samples/PureTopOfBook.cs) — Implementación en C# puro de **OFI (*Order Flow Imbalance*, Cont, Kukanov & Stoikov 2014)**, **Microprecio (Stoikov 2018)** y *Queue Imbalance*.
->   - [`samples/PureDepthBook.cs`](samples/PureDepthBook.cs) — Motor de replicación del libro Nivel 2 indexado por posición (elimina niveles fantasma fuera del top-$N$) con cubetas de antigüedad para filtrado **anti-spoofing / quote-stuffing**.
->   - [`samples/PureTimeCalibration.cs`](samples/PureTimeCalibration.cs) — Calibrador adaptativo de umbrales por bloques horarios de 30 minutos para corregir la estacionalidad intradía de volumen y velocidad del tape.
->   - [`samples/PureCsvWriter.cs`](samples/PureCsvWriter.cs) — Escritor CSV asíncrono encadenado mediante `Task` fuera del hilo de datos (`OnMarketData`), evitando congelamientos del feed cuando OneDrive bloquea archivos en disco.
+> - La documentación completa de arquitectura y el **[Catálogo Técnico de los 69 Módulos Activos (`docs/CATALOGO_INDICADORES.md`)](docs/CATALOGO_INDICADORES.md)**.
+> - **9 muestras reales de motores C# de infraestructura y velas en [`samples/`](samples/)** (desacoplados de la lógica propietaria de los indicadores):
+>   - [`samples/PureSignalHub.cs`](samples/PureSignalHub.cs) — Bus *pub/sub* estático y *thread-safe* particionado por instrumento, aislamiento de excepciones por suscriptor y diccionarios anidados sin concatenaciones en *hot-path*.
+>   - [`samples/PureTopOfBook.cs`](samples/PureTopOfBook.cs) — Implementación en C# puro de **OFI (*Order Flow Imbalance*, Cont, Kukanov & Stoikov 2014)**, **Microprecio (Stoikov 2018)** y *Queue Imbalance* con protección contra libros cruzados y tolerancia *epsilon*.
+>   - [`samples/PureDepthBook.cs`](samples/PureDepthBook.cs) — Motor de replicación del libro Nivel 2 indexado por posición (elimina niveles fantasma fuera del top-$N$), pool de `PureDepthRow` para reducir GC y cubetas de antigüedad **anti-spoofing / quote-stuffing**.
+>   - [`samples/PureTimeCalibration.cs`](samples/PureTimeCalibration.cs) — Calibrador adaptativo por bloques horarios de 30 minutos con media/varianza de Welford y persistencia CSV entre reinicios.
+>   - [`samples/PureCsvWriter.cs`](samples/PureCsvWriter.cs) — Escritor CSV asíncrono con cola acotada, drenaje por lotes, cerrojo por ruta y reintentos frente a bloqueos de OneDrive.
+>   - [`samples/PureSessionCalendar.cs`](samples/PureSessionCalendar.cs) — Calendario centralizado de sesiones futuros CME (conversión a NY ET con DST nativo, rollover 18:00 ET y blackouts macro).
+>   - [`samples/PureExecutionAnalytics.cs`](samples/PureExecutionAnalytics.cs) — Motor de auditoría de calidad de ejecución (*slippage* real vs. BBO/Mid y *markout* `+1s/+5s/+30s`).
+>   - [`samples/PureAccountRiskEngine.cs`](samples/PureAccountRiskEngine.cs) — Motor puro de reglas de riesgo de cuenta (Trailing DD Intraday/EOD persistido atómicamente en JSON, Daily Loss Limit, Regularity Cap y límite global de contratos).
+>   - [`samples/PureDollarBarsType.cs`](samples/PureDollarBarsType.cs) — Implementación de *Dollar Bars* (López de Prado, ID `911`) con **OHLC 100 % real** para NinjaTrader 8.
 >
 > *El repositorio privado completo está disponible para demostración en vivo o revisión técnica durante procesos de selección.*
 
@@ -27,113 +33,122 @@
 
 ## 🎯 Pilares de Ingeniería y Microestructura
 
-### 1. Bus de Señales Inter-Componentes (`PureSignalHub`) y Confluencia con Decaimiento Exponencial
-En lugar de indicadores aislados que saturan la pantalla, todos los estudios compilan en `NinjaTrader.Custom.dll` y se comunican en tiempo real a través de un bus *pub/sub* en memoria particionado por instrumento (**`PureSignalHub`**):
+### 1. Bus de Señales Inter-Componentes (`PureSignalHub`) y Ventanas Nativas de Control Center (WPF)
+Todos los estudios compilan en `NinjaTrader.Custom.dll` y se comunican en tiempo real a través de un bus *pub/sub* en memoria particionado por instrumento ([`PureSignalHub`](samples/PureSignalHub.cs)), que alimenta tanto a indicadores de gráfico y columnas SuperDOM como a **3 AddOns nativos de Control Center en WPF** (`PureCommandCenterAddOn`, `PurePropRiskGuardAddOn`, `PureSessionJournalAddOn`):
 
 ```mermaid
 flowchart LR
-    subgraph Productores["Productores de Flujo (Chart & SuperDOM)"]
-        A["PureL1Flow (OFI / Stoikov)"]
-        B["PureAbsorption / PureAbsorptionChart"]
-        C["PureRestingImbalance (Anti-Spoof L2)"]
-        D["PurePullStack / PureSweepDetector"]
-        E["PureAuction / PureDeltaTail"]
-        F["PureTick / PureVolumeNodes"]
+    subgraph Bars["Velas Personalizadas (BarsTypes · OHLC Real)"]
+        BT["PureDeltaImbalance (910)<br/>PureDollar (911) · PureReversal (912)<br/>PureAdaptiveRange (913)"]
     end
 
-    subgraph Contexto["Filtros de Estado y Contexto"]
-        G["PureLiquidityVacuum (Spread/Quote Rate/L2)"]
-        H["PureRegime (ATR / Vol Hora / Kaufman)"]
+    subgraph Productores["Productores (38 Indicadores + 6 SuperDOM)"]
+        A["PureBookmap (SharpDX Heatmap L2 + Bubbles)"]
+        B["PureOrderFlowPro (1-Tick sin Tick Replay)"]
+        C["PureL1Flow · PureAbsorption · PureAuction"]
+        D["PureRestingImbalance · PurePullStack · PureSweep"]
+        E["PureSmtDivergence · PureNextObstacle · PureRvol"]
     end
 
-    Hub(("PureSignalHub\n(Bus por Instrumento)"))
+    Hub(("PureSignalHub\n(Bus Thread-Safe\npor Instrumento)"))
 
-    subgraph Consumidores["Síntesis, Ejecución y Auditoría"]
-        I["PureConfluence\n(Score -100..+100 con Half-Life)"]
-        J["PureAlertEngine\n(Singleton Guard por Activo)"]
-        K["PureDomContext\n(Contexto en Escalera DOM)"]
-        L["PureSignalScorecard\n(Auditoría +5s..+5m, MFE/MAE, t-stat)"]
+    subgraph Consumidores["Síntesis, Control Center WPF y Riesgo"]
+        I["PureCommandCenterAddOn (WPF)<br/>Confluencia · Scorecard · Feed · Salud"]
+        J["PurePropRiskGuardAddOn (WPF)<br/>Trailing DD · Daily Loss · Flatten & Lock"]
+        K["PureSessionJournalAddOn (WPF)<br/>Diario Automático + Contexto Hub + Slippage"]
+        L["PureDomHud (SuperDOM Unificado)<br/>L1 OFI/Microprecio · Contexto · Riesgo"]
     end
 
-    Productores -->|Señal + Fuerza 0..1| Hub
-    Contexto -->|Estado Continuo| Hub
+    BT --> Productores
+    Productores -->|Señal + Producer + UTC| Hub
     Hub --> I
-    Hub --> J
     Hub --> K
     Hub --> L
+    J --> L
 ```
 
-### 2. Reconstrucción Fiel del Libro L2 y Filtrado *Anti-Spoofing* (`PureDepthBook`)
-* **Eliminación de niveles fantasma (*Ghost Levels*):** NinjaTrader notifica la profundidad por posición en la escalera (`Insert` / `Update` / `Remove`), no por precio. Guardar un diccionario simple por precio filtrando `Position < N` deja niveles congelados cuando una fila es desplazada fuera de las primeras $N$ posiciones antes de borrarse. [`PureDepthBook`](samples/PureDepthBook.cs) replica las listas completas `bidRows` y `askRows` tal como las entrega el *exchange* y aplica el corte `Top N` únicamente en el momento de lectura.
-* **Persistencia mínima contra *Quote-Stuffing*:** Cada incremento de volumen en un nivel almacena su marca temporal exacta en tramos (`AgeLot`). Indicadores como `PureRestingImbalance` exigen que la liquidez haya sobrevivido al menos `MinLifetimeMs` antes de computarla, ignorando órdenes efímeras de *spoofing*.
-* **Conciliación L2 + Tape L1 (`PurePullStackEngine`):** Al medir retiradas de liquidez (*pulling*), el motor descuenta automáticamente los contratos que se ejecutaron en el tape (`OnMarketData`) en ese mismo nivel, separando **absorción real** de **cancelación pasiva**.
+### 2. Renderizado SharpDX tipo Bookmap, Order Flow sin Tick Replay y Persistencia Binaria Resiliente
+* **`PureBookmap` + `PureBookmapEngine` (~3.120 LOC combinados):** Heatmap histórico de liquidez L2 en **SharpDX `OnRender`** (5 paletas, auto-contraste por percentil visible, filtro anti-spoofing), burbujas *pie-split* de volumen agresivo escaladas por área, líneas BBO + panel lateral COB, detección de Icebergs separados por lado (Ask vs. Bid), y **persistencia binaria compacta (`.pbm`)** con códec resiliente ante *frames* truncados y escritura por lotes fuera de OneDrive (`PureBookmapDiskStore`).
+* **`PureOrderFlowPro` + `PureOrderFlowEngine` (~1.416 LOC combinados):** Motor de huella intrabarra (*Footprint* + patrones de Order Flow) **100 % histórico sin Tick Replay** sobre cualquier vela estándar o `Pure*BarsType`, usando una serie interna de 1 tick (`db\tick\`) y un motor C# 7.3 puro compartido para garantizar paridad 1:1 entre el gráfico y el *Strategy Analyzer*, con *object pooling* de `PureOfBar` para reducir presión sobre el GC.
+* **Reconstrucción Fiel del Libro L2 ([`PureDepthBook`](samples/PureDepthBook.cs)):** Replicación completa por posición (`Insert` / `Update` / `Remove`) que elimina *ghost levels*, aplica *object pooling* (`PureDepthRow`) y filtra *spoofing / quote-stuffing* por persistencia mínima (`AgeLot`).
 
-### 3. Auditoría Empírica en Vivo (`PureSignalScorecard`)
-Ninguna señal se asume válida por inspección visual. `PureSignalScorecard` escucha el `PureSignalHub` y evalúa cada disparo sobre el *mid-price* real (evitando el sesgo de rebote *bid-ask*), calculando en vivo para cada fuente:
-* Excursión media a favor a **+5 s, +30 s, +1 min y +5 min**.
-* **MFE** (*Maximum Favorable Excursion*) y **MAE** (*Maximum Adverse Excursion*) hasta +5 min.
-* **Estadístico $t$ de Student** a 1 minuto, porcentaje de acierto y **expectativa neta en ticks tras descontar costes (`CostTicks`)**, exportando cada evento a CSV en segundo plano mediante [`PureCsvWriter`](samples/PureCsvWriter.cs).
+### 3. Control Center WPF, Riesgo Global de Cuenta y HUD Unificado en SuperDOM
+* **`PureCommandCenterAddOn` (WPF):** Panel multi-instrumento con auto-descubrimiento de Charts y SuperDOM abiertos en 4 pestañas (*Confluencia viva*, *Scorecard Welford t/PF/MFE/MAE*, *Feed & Alertas* y *Salud & Sesión CME/ET*).
+* **`PurePropRiskGuardAddOn` + [`PureAccountRiskEngine`](samples/PureAccountRiskEngine.cs):** Guardián global conectado a `Account.All` (manual SuperDOM + estrategias) con modos `MONITOR ONLY` / `ARMADO`, botón `FLATTEN & LOCK ACCOUNT`, Trailing Drawdown (Intraday o EOD con pico persistido atómicamente en JSON), Daily Loss Limit, Regularity Cap y blackouts macro.
+* **`PureSessionJournalAddOn` + `PureTradeJournalEngine` + [`PureExecutionAnalytics`](samples/PureExecutionAnalytics.cs):** Reconstruye automáticamente cada operación completa (scale-in, cierres parciales, reversiones) enriquecida con la foto de `PureSignalHub`, fase CME/ET y *slippage* / *markout* real (`+1s/+5s/+30s`).
+* **`PureDomHud` (SuperDOM):** Consolida en una única columna compacta (~95 px) lo que antes ocupaba múltiples columnas dispersas: Microestructura L1 (OFI, Queue Imbalance, línea dorada de Microprecio) + Contexto (`PureSignalHub` / Régimen / Vacío L2 / fase CME) + Riesgo Cuenta (`ARMED`/`LOCKED` y colchones de DD).
+
+### 4. Velas Personalizadas con OHLC 100 % Real (`BarsTypes/`)
+Diseñadas para resolver las limitaciones de las velas temporales clásicas y evitar las aperturas sintéticas/barras fantasma de UniRenko, con **OHLC 100 % real** y compatibles tanto con lectura de Order Flow (`PureOrderFlowPro`) como con exportación a Python (`PureBarsExportEngine` en [`HFT-Bot-ML-Showcase`](https://github.com/Nachovelher/HFT-Bot-ML-Showcase)):
+
+| BarsType (ID NT8) | Modelo / Propósito | Garantías de Ingeniería |
+| :--- | :--- | :--- |
+| **`PureDeltaImbalanceBarsType`** (`910`) | **Delta Bars** (`Value2 = 0`) y **Volume Imbalance Bars (`VIB`, López de Prado)** (`Value2 > 0`) | 100 % histórico desde `db\tick\` sin Tick Replay; umbral adaptativo EWMA acotado a `[0.35x, 3.0x]` para evitar colapsos en rangos muertos o explosiones en noticias. |
+| **[`PureDollarBarsType`](samples/PureDollarBarsType.cs)** (`911`) | **Dollar Bars** (volumen monetario nocional, López de Prado) | Cierra cada barra al negociar `Value` miles de dólares nocionales (`Σ precio × volumen × PointValue`). Se auto-ajusta en series multi-año cuando cambia el precio del activo, produciendo retornos más estacionarios. |
+| **`PureReversalBarsType`** (`912`) | **Reversal Bars** estilo Sierra Chart (`Min range` + `Reversal` en ticks) | Crece mientras el precio avanza y cierra únicamente al cumplir rango mínimo + retroceso desde el extremo, conservando **Open/High/Low/Close 100 % reales** sin barras fantasma. |
+| **`PureAdaptiveRangeBarsType`** (`913`) | **Range Bars adaptativas por ATR rodante de 1 minuto** | Calcula internamente el ATR 1m sin *look-ahead* y fija el rango objetivo de cada nueva barra como `(Value / 100) × ATR_1m` en ticks: un único ajuste sirve en VIX 12 y VIX 30 y en múltiples futuros (`MES`, `MNQ`, `MGC`, `MCL`, `M6E`). |
 
 ---
 
-## ⚙️ Arquitectura del Ecosistema (`~13.000 LOC`)
+## ⚙️ Arquitectura del Ecosistema (`~23.400 LOC activos`)
 
 ```text
 NinjaTrader 8/bin/Custom/
-├── AddOns/                                 # 10 Motores compartidos (~3.100 LOC)
-│   ├── PureSignalHub.cs                    # Bus pub/sub en memoria particionado por instrumento
-│   ├── PureDepthBook.cs                    # Libro L2 por posición con tramos de edad anti-spoofing
-│   ├── PureTopOfBook.cs                    # OFI (Cont et al. 2014), Microprecio (Stoikov 2018) y Queue Imb
-│   ├── PureFootprint.cs                    # Matriz bid/ask intrabarra, Max/Min Delta e imbalances diagonales
-│   ├── PurePullStackEngine.cs              # Motor de pulling/stacking conciliado contra el tape L1
-│   ├── PureScorecard.cs                    # Evaluación estadística multi-horizonte (+5s..+5m, MFE/MAE, t-stat)
-│   ├── PureShared.cs                       # TapeReader, VolumeProfile, OrderGroup, TimeEma y BarSplit
-│   ├── PureTimeCalibration.cs              # Normalización adaptativa por bloques horarios de 30 min
-│   ├── PureCsvWriter.cs                    # Escritura CSV asíncrona fuera del hilo de datos (anti-OneDrive lock)
-│   └── PureColumnBase.cs                   # Esqueleto común de renderizado para columnas SuperDOM
+├── AddOns/                                 # 20 Motores compartidos y AddOns WPF (~8.360 LOC)
+│   ├── Ventanas Control Center (WPF):      PureCommandCenterAddOn, PurePropRiskGuardAddOn,
+│   │                                       PureSessionJournalAddOn
+│   ├── Motores Order Flow & Heatmap:       PureBookmapEngine, PureOrderFlowEngine, PureDepthBook,
+│   │                                       PureTopOfBook, PureFootprint, PurePullStackEngine
+│   ├── Bus, Calendario & Régimen:          PureSignalHub, PureSessionCalendar, PureRegimeEngine,
+│   │                                       PureTimeCalibration, PureShared
+│   └── Riesgo, Diario, Auditoría & I/O:    PureAccountRiskEngine, PureTradeJournalEngine,
+│                                           PureExecutionAnalytics, PureScorecard, PureCsvWriter, PureColumnBase
 │
-├── Indicators/Pure/                        # 32 Indicadores de Gráfico (~7.830 LOC)
+├── Indicators/Pure/                        # 38 Indicadores de Gráfico (~11.410 LOC)
+│   ├── Heatmap L2 & Order Flow Pro:        PureBookmap (SharpDX), PureOrderFlowPro (1-tick histórico)
 │   ├── Microestructura L1 & Tape:          PureL1Flow, PureTapeSpeed, PureSweepDetector,
 │   │                                       PureVolumeDeltaFiltered, PureInventoryCostBasis, PureFeedDelay
 │   ├── Libro Nivel 2 & Liquidez:           PureRestingImbalance, PurePullStack, PureLargestRestingOrders,
 │   │                                       PureLevel2Tape, PureLevel2Changes, PureLiquidityVacuum
 │   ├── Footprint, Subasta & Divergencias:  PureAbsorptionChart, PureAuction, PureDeltaTail,
 │   │                                       PureEffortResult, PureDeltaDivergence
-│   ├── Volume Profile, VWAP & AMT:         PureValueArea, PureVolumeNodes, PureVwapSuite,
+│   ├── Volume Profile, VWAP & Estructura:  PureValueArea, PureVolumeNodes, PureVwapSuite,
 │   │                                       PureInitialBalance, PureLegProfiles, PureSessionLevels,
-│   │                                       PureSwingZones, PureForecastRange
-│   ├── Breadth, Fuerza Relativa & Régimen: PureTick, PureTickDivergence, PureRelativeStrength, PureRegime
+│   │                                       PureSwingZones, PureForecastRange, PureNextObstacle, PureAdrExhaustion
+│   ├── Breadth, SMT, RVOL & Régimen:       PureTick, PureTickDivergence, PureRelativeStrength,
+│   │                                       PureSmtDivergence, PureRvolByTime, PureRegime
 │   └── Confluencia, Alertas & Auditoría:   PureConfluence, PureAlertEngine, PureSignalScorecard
 │
-├── SuperDomColumns/                        # 11 Columnas para SuperDOM (~1.850 LOC)
-│   ├── PureAbsorption.cs                   # Detector de absorción / iceberg (L1 Tape vs L2 Refill)
-│   ├── PureBookState.cs                    # Profundidad, huecos de liquidez y ratio de desequilibrio
-│   ├── PureConsolidatedTape.cs             # Prints institucionales consolidados por nivel (ej. "3x 210")
-│   ├── PureDomContext.cs                   # Confluencia, Régimen y Vacío de Liquidez dentro del DOM
-│   ├── PureDwellTime.cs                    # Tiempo acumulado como Best Bid / Best Ask por precio
-│   ├── PureLastExecutedTrades.cs           # Volumen Bid/Ask ejecutado en nivel actual con auto-reset
-│   ├── PurePullStackColumn.cs              # Pulling & Stacking por precio con decaimiento exponencial
-│   ├── PureQueuePosition.cs                # Estimador conservador de posición en cola para órdenes límite
-│   ├── PureSessionDelta.cs                 # Perfil de delta acumulado de toda la sesión por precio
-│   ├── PureSessionProfile.cs               # Perfil de volumen de sesión (1-tick BarsRequest + Live) con POC/VA
-│   └── PureStopProjection.cs               # Proyección estructural de zonas de stops y niveles redondos
+├── BarsTypes/                              # 4 Tipos de Velas Personalizados con OHLC Real (~620 LOC)
+│   ├── PureDeltaImbalanceBarsType.cs       # ID 910 — Delta Neto y VIB adaptativo (López de Prado)
+│   ├── PureDollarBarsType.cs               # ID 911 — Dollar Bars nocionales (López de Prado)
+│   ├── PureReversalBarsType.cs             # ID 912 — Reversal Bars estilo Sierra Chart (OHLC real)
+│   └── PureAdaptiveRangeBarsType.cs        # ID 913 — Range Bars adaptativas por ATR rodante 1m
 │
-└── DrawingTools/                           # 1 Herramienta de Dibujo (~230 LOC)
+├── SuperDomColumns/                        # 6 Columnas Activas Consolidadas (~2.850 LOC) + 8 archivadas
+│   ├── PureDomHud.cs                       # HUD unificado: L1 OFI/Microprecio + Contexto Hub + Riesgo Cuenta
+│   ├── PureLastExecutedTrades.cs           # Volumen Bid/Ask ejecutado por nivel (cero allocs/frame)
+│   ├── PureAbsorption.cs                   # Detector de absorción / iceberg (L1 Tape vs L2 Refill)
+│   ├── PurePullStackColumn.cs              # Pulling & Stacking por precio con decaimiento exponencial
+│   ├── PureSessionDelta.cs                 # Perfil de delta acumulado de toda la sesión por precio
+│   └── PureSessionProfile.cs               # Perfil de volumen de sesión (1-tick BarsRequest + Live)
+│
+└── DrawingTools/                           # 1 Herramienta de Dibujo (~175 LOC)
     └── PureAnchoredVwap.cs                 # VWAP anclado interactivo de un clic arrastrable
 ```
 
-👉 **[Ver el Catálogo Técnico Completo de los 54 Módulos (`docs/CATALOGO_INDICADORES.md`)](docs/CATALOGO_INDICADORES.md)**
+👉 **[Ver el Catálogo Técnico Completo de los 69 Módulos Activos (`docs/CATALOGO_INDICADORES.md`)](docs/CATALOGO_INDICADORES.md)**
 
 ---
 
 ## 🚀 Instalación en NinjaTrader 8
 
-1. Copia las carpetas `AddOns`, `Indicators/Pure`, `SuperDomColumns` y `DrawingTools` dentro del directorio raíz de scripts personalizados de NinjaTrader 8:
+1. Copia las carpetas `AddOns`, `BarsTypes`, `Indicators/Pure`, `SuperDomColumns` y `DrawingTools` dentro del directorio raíz de scripts personalizados de NinjaTrader 8:
    ```text
    Documentos\NinjaTrader 8\bin\Custom\
    ```
 2. Abre el **NinjaScript Editor** en NinjaTrader 8 y pulsa **`F5`** para compilar `NinjaTrader.Custom.dll`.
-3. Añade los indicadores desde la carpeta **Pure** en la ventana *Indicators* de cualquier gráfico o las columnas desde la configuración de **SuperDOM**.
+3. Añade los indicadores desde **Pure**, selecciona las velas desde *Data Series → Type* (`Pure Delta/Imbalance`, `Pure Dollar`, `Pure Reversal`, `Pure Adaptive Range`), activa `PureDomHud` en el **SuperDOM** y abre las ventanas nativas desde **Control Center → New → Pure: Command Center / Prop Risk Guard / Session Journal**.
 
 ---
 
